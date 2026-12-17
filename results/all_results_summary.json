@@ -1,0 +1,376 @@
+[
+  {
+    "model": "baseline_4B",
+    "checkpoint_tag": "baseline_4B",
+    "total": 68.32,
+    "macro_6": 62.71,
+    "benchmarks": {
+      "OmniMedVQA": 73.24,
+      "PMC-VQA_test": 49.4,
+      "PathVQA_test": 63.71,
+      "SLAKE_test": 73.08,
+      "VQA-RAD_test": 63.75,
+      "MMMU_Medical_Validation": 53.1
+    },
+    "truncations": 1064,
+    "avg_words": 237.2,
+    "shortcut_le20w_pct": 0.0
+  },
+  {
+    "model": "ABL_A2_Pure_Tail24_JSD",
+    "checkpoint_tag": "ABL-A2-PURE-TAIL-OPSD-4B_global_step_48",
+    "total": 66.55,
+    "macro_6": 61.05,
+    "benchmarks": {
+      "OmniMedVQA": 70.91,
+      "PMC-VQA_test": 48.4,
+      "PathVQA_test": 63.36,
+      "SLAKE_test": 71.15,
+      "VQA-RAD_test": 62.15,
+      "MMMU_Medical_Validation": 50.34
+    },
+    "truncations": 1533,
+    "avg_words": 298.9,
+    "shortcut_le20w_pct": 0.0
+  },
+  {
+    "model": "ABL_A3_Hybrid_FullTok_JSD",
+    "checkpoint_tag": "ABL-A3-HYBRID-FULLTOK-4B_global_step_48",
+    "total": 69.09,
+    "macro_6": 64.06,
+    "benchmarks": {
+      "OmniMedVQA": 73.72,
+      "PMC-VQA_test": 51.65,
+      "PathVQA_test": 64.43,
+      "SLAKE_test": 74.28,
+      "VQA-RAD_test": 63.75,
+      "MMMU_Medical_Validation": 56.55
+    },
+    "truncations": 812,
+    "avg_words": 201.9,
+    "shortcut_le20w_pct": 0.0
+  },
+  {
+    "model": "ABL_FULL48_Tail24_JSD",
+    "checkpoint_tag": "ABL-FULL-48-4B_global_step_48",
+    "total": 69.43,
+    "macro_6": 64.66,
+    "benchmarks": {
+      "OmniMedVQA": 74.15,
+      "PMC-VQA_test": 52.5,
+      "PathVQA_test": 64.07,
+      "SLAKE_test": 74.76,
+      "VQA-RAD_test": 64.54,
+      "MMMU_Medical_Validation": 57.93
+    },
+    "truncations": 720,
+    "avg_words": 184.3,
+    "shortcut_le20w_pct": 0.0
+  },
+  {
+    "model": "V6_Soup_60_79_TailJSD",
+    "checkpoint_tag": "SOUP-V6-60-79-4B",
+    "total": 70.53,
+    "macro_6": 64.81,
+    "benchmarks": {
+      "OmniMedVQA": 75.77,
+      "PMC-VQA_test": 51.8,
+      "PathVQA_test": 64.9,
+      "SLAKE_test": 73.8,
+      "VQA-RAD_test": 65.34,
+      "MMMU_Medical_Validation": 57.24
+    },
+    "truncations": 552,
+    "avg_words": 184.9,
+    "shortcut_le20w_pct": 0.0
+  },
+  {
+    "model": "V7_Soup_Cosine_TailJSD",
+    "checkpoint_tag": "SOUP-V7-COSINE-4B",
+    "total": 70.22,
+    "macro_6": 65.23,
+    "benchmarks": {
+      "OmniMedVQA": 75.22,
+      "PMC-VQA_test": 51.8,
+      "PathVQA_test": 64.93,
+      "SLAKE_test": 75.0,
+      "VQA-RAD_test": 63.75,
+      "MMMU_Medical_Validation": 60.69
+    },
+    "truncations": 585,
+    "avg_words": 191.4,
+    "shortcut_le20w_pct": 0.0
+  },
+  {
+    "model": "V8A_PrivPMI_Mixed_48",
+    "checkpoint_tag": "V8A-PRIV-PMI-4B_global_step_48",
+    "total": 71.31,
+    "macro_6": 64.88,
+    "benchmarks": {
+      "OmniMedVQA": 78.08,
+      "PMC-VQA_test": 51.1,
+      "PathVQA_test": 61.54,
+      "SLAKE_test": 73.8,
+      "VQA-RAD_test": 66.14,
+      "MMMU_Medical_Validation": 58.62
+    },
+    "truncations": 57,
+    "avg_words": 124.4,
+    "shortcut_le20w_pct": 0.0
+  },
+  {
+    "model": "PMV_TC_GRPO_Strat_48",
+    "checkpoint_tag": "PMV-TC-GRPO-48-4B_global_step_48",
+    "total": 70.18,
+    "macro_6": 64.27,
+    "benchmarks": {
+      "OmniMedVQA": 74.75,
+      "PMC-VQA_test": 53.1,
+      "PathVQA_test": 65.94,
+      "SLAKE_test": 74.52,
+      "VQA-RAD_test": 62.15,
+      "MMMU_Medical_Validation": 55.17
+    },
+    "truncations": 552,
+    "avg_words": 174.8,
+    "shortcut_le20w_pct": 0.0
+  },
+  {
+    "model": "PMV_TC_PMI_NoPriv_Control_48",
+    "checkpoint_tag": "PMV-TC-PMI-NOPRIV-48-4B_global_step_48",
+    "total": 69.93,
+    "macro_6": 63.93,
+    "benchmarks": {
+      "OmniMedVQA": 74.68,
+      "PMC-VQA_test": 52.4,
+      "PathVQA_test": 65.38,
+      "SLAKE_test": 73.8,
+      "VQA-RAD_test": 62.15,
+      "MMMU_Medical_Validation": 55.17
+    },
+    "truncations": 576,
+    "avg_words": 179.4,
+    "shortcut_le20w_pct": 0.0
+  },
+  {
+    "model": "PMV_TC_PMI_Strat_B15_48",
+    "checkpoint_tag": "PMV-TC-PMI-B15-48-4B_global_step_48",
+    "total": 71.4,
+    "macro_6": 63.93,
+    "benchmarks": {
+      "OmniMedVQA": 77.62,
+      "PMC-VQA_test": 52.15,
+      "PathVQA_test": 63.47,
+      "SLAKE_test": 72.84,
+      "VQA-RAD_test": 60.96,
+      "MMMU_Medical_Validation": 56.55
+    },
+    "truncations": 102,
+    "avg_words": 140.1,
+    "shortcut_le20w_pct": 0.0
+  },
+  {
+    "model": "PMV_TC_PMI_Strat_B25_48",
+    "checkpoint_tag": "PMV-TC-PMI-B25-48-4B_global_step_48",
+    "total": 71.96,
+    "macro_6": 65.49,
+    "benchmarks": {
+      "OmniMedVQA": 78.78,
+      "PMC-VQA_test": 51.65,
+      "PathVQA_test": 62.25,
+      "SLAKE_test": 73.56,
+      "VQA-RAD_test": 65.34,
+      "MMMU_Medical_Validation": 61.38
+    },
+    "truncations": 59,
+    "avg_words": 135.9,
+    "shortcut_le20w_pct": 0.0
+  },
+  {
+    "model": "PMV_TC_PMI_Strat_B35_48",
+    "checkpoint_tag": "PMV-TC-PMI-B35-48-4B_global_step_48",
+    "total": 71.85,
+    "macro_6": 64.04,
+    "benchmarks": {
+      "OmniMedVQA": 78.82,
+      "PMC-VQA_test": 51.45,
+      "PathVQA_test": 62.2,
+      "SLAKE_test": 73.8,
+      "VQA-RAD_test": 59.36,
+      "MMMU_Medical_Validation": 58.62
+    },
+    "truncations": 67,
+    "avg_words": 140.3,
+    "shortcut_le20w_pct": 0.0
+  },
+  {
+    "model": "PMV_TC_GRPO_NoStrat_48",
+    "checkpoint_tag": "PMV-TC-GRPO-NOSTRAT-48-4B_global_step_48",
+    "total": 70.74,
+    "macro_6": 66.34,
+    "benchmarks": {
+      "OmniMedVQA": 75.06,
+      "PMC-VQA_test": 52.8,
+      "PathVQA_test": 67.25,
+      "SLAKE_test": 75.72,
+      "VQA-RAD_test": 66.53,
+      "MMMU_Medical_Validation": 60.69
+    },
+    "truncations": 443,
+    "avg_words": 144.4,
+    "shortcut_le20w_pct": 0.0
+  },
+  {
+    "model": "PMV_TC_PMI_NoStrat_48",
+    "checkpoint_tag": "PMV-TC-PMI-NOSTRAT-48-4B_global_step_48",
+    "total": 72.85,
+    "macro_6": 66.53,
+    "benchmarks": {
+      "OmniMedVQA": 78.97,
+      "PMC-VQA_test": 53.2,
+      "PathVQA_test": 64.99,
+      "SLAKE_test": 75.72,
+      "VQA-RAD_test": 64.94,
+      "MMMU_Medical_Validation": 61.38
+    },
+    "truncations": 19,
+    "avg_words": 127.9,
+    "shortcut_le20w_pct": 0.0
+  },
+  {
+    "model": "PMV_TC_GRPO_NoStrat_96_step48",
+    "checkpoint_tag": "PMV-TC-GRPO-NOSTRAT-96-4B_global_step_48",
+    "total": 70.83,
+    "macro_6": 64.94,
+    "benchmarks": {
+      "OmniMedVQA": 75.75,
+      "PMC-VQA_test": 52.25,
+      "PathVQA_test": 66.18,
+      "SLAKE_test": 75.48,
+      "VQA-RAD_test": 64.14,
+      "MMMU_Medical_Validation": 55.86
+    },
+    "truncations": 410,
+    "avg_words": 152.9,
+    "shortcut_le20w_pct": 0.0
+  },
+  {
+    "model": "PMV_TC_GRPO_NoStrat_96_step72",
+    "checkpoint_tag": "PMV-TC-GRPO-NOSTRAT-96-4B_global_step_72",
+    "total": 70.66,
+    "macro_6": 64.7,
+    "benchmarks": {
+      "OmniMedVQA": 75.62,
+      "PMC-VQA_test": 51.55,
+      "PathVQA_test": 66.36,
+      "SLAKE_test": 74.28,
+      "VQA-RAD_test": 61.75,
+      "MMMU_Medical_Validation": 58.62
+    },
+    "truncations": 397,
+    "avg_words": 160.2,
+    "shortcut_le20w_pct": 0.0
+  },
+  {
+    "model": "PMV_TC_GRPO_NoStrat_96_step96",
+    "checkpoint_tag": "PMV-TC-GRPO-NOSTRAT-96-4B_global_step_96",
+    "total": 71.0,
+    "macro_6": 65.23,
+    "benchmarks": {
+      "OmniMedVQA": 75.86,
+      "PMC-VQA_test": 52.45,
+      "PathVQA_test": 66.75,
+      "SLAKE_test": 73.08,
+      "VQA-RAD_test": 62.55,
+      "MMMU_Medical_Validation": 60.69
+    },
+    "truncations": 393,
+    "avg_words": 157.6,
+    "shortcut_le20w_pct": 0.0
+  },
+  {
+    "model": "SOUP_PMV_TC_GRPO_NoStrat_96",
+    "checkpoint_tag": "SOUP-PMV-TC-GRPO-NOSTRAT-96-4B",
+    "total": 70.97,
+    "macro_6": 65.49,
+    "benchmarks": {
+      "OmniMedVQA": 75.63,
+      "PMC-VQA_test": 52.75,
+      "PathVQA_test": 66.95,
+      "SLAKE_test": 75.24,
+      "VQA-RAD_test": 63.75,
+      "MMMU_Medical_Validation": 58.62
+    },
+    "truncations": 387,
+    "avg_words": 158.5,
+    "shortcut_le20w_pct": 0.0
+  },
+  {
+    "model": "PMV_TC_PMI_NoStrat_96_step48",
+    "checkpoint_tag": "PMV-TC-PMI-NOSTRAT-96-4B_global_step_48",
+    "total": 73.82,
+    "macro_6": 65.99,
+    "benchmarks": {
+      "OmniMedVQA": 81.27,
+      "PMC-VQA_test": 52.45,
+      "PathVQA_test": 63.09,
+      "SLAKE_test": 73.8,
+      "VQA-RAD_test": 65.34,
+      "MMMU_Medical_Validation": 60.0
+    },
+    "truncations": 4,
+    "avg_words": 140.4,
+    "shortcut_le20w_pct": 0.0
+  },
+  {
+    "model": "PMV_TC_PMI_NoStrat_96_step72",
+    "checkpoint_tag": "PMV-TC-PMI-NOSTRAT-96-4B_global_step_72",
+    "total": 74.56,
+    "macro_6": 66.26,
+    "benchmarks": {
+      "OmniMedVQA": 81.85,
+      "PMC-VQA_test": 53.15,
+      "PathVQA_test": 64.4,
+      "SLAKE_test": 75.96,
+      "VQA-RAD_test": 67.73,
+      "MMMU_Medical_Validation": 54.48
+    },
+    "truncations": 5,
+    "avg_words": 155.6,
+    "shortcut_le20w_pct": 0.0
+  },
+  {
+    "model": "PMV_TC_PMI_NoStrat_96_step96",
+    "checkpoint_tag": "PMV-TC-PMI-NOSTRAT-96-4B_global_step_96",
+    "total": 74.41,
+    "macro_6": 66.48,
+    "benchmarks": {
+      "OmniMedVQA": 81.7,
+      "PMC-VQA_test": 53.35,
+      "PathVQA_test": 64.19,
+      "SLAKE_test": 73.08,
+      "VQA-RAD_test": 66.53,
+      "MMMU_Medical_Validation": 60.0
+    },
+    "truncations": 5,
+    "avg_words": 157.7,
+    "shortcut_le20w_pct": 0.0
+  },
+  {
+    "model": "SOUP_PMV_TC_PMI_NoStrat_96",
+    "checkpoint_tag": "SOUP-PMV-TC-PMI-NOSTRAT-96-4B",
+    "total": 74.55,
+    "macro_6": 66.08,
+    "benchmarks": {
+      "OmniMedVQA": 81.9,
+      "PMC-VQA_test": 53.5,
+      "PathVQA_test": 64.13,
+      "SLAKE_test": 75.48,
+      "VQA-RAD_test": 64.94,
+      "MMMU_Medical_Validation": 56.55
+    },
+    "truncations": 6,
+    "avg_words": 155.1,
+    "shortcut_le20w_pct": 0.0
+  }
+]

@@ -1,0 +1,329 @@
+diff --git a/verl/trainer/main_ppo.py b/verl/trainer/main_ppo.py
+index d498c51..739a608 100644
+--- a/verl/trainer/main_ppo.py
++++ b/verl/trainer/main_ppo.py
+@@ -340,6 +340,7 @@ class TaskRunner:
+             and self_distillation_cfg.get("teacher_always_on", False)
+             and self_distillation_cfg.get("teacher_image_key", None) is not None
+             and not self_distillation_cfg.get("fallback_to_policy_loss_on_missing_teacher", False)
++            and float(os.environ.get("MED_OPSD_HYBRID_GRPO_COEF", "0")) <= 0.0
+         )
+ 
+         if reward_free_teacher_vopd:
+diff --git a/verl/trainer/ppo/ray_trainer.py b/verl/trainer/ppo/ray_trainer.py
+index 5ca0fdd..8415d9e 100644
+--- a/verl/trainer/ppo/ray_trainer.py
++++ b/verl/trainer/ppo/ray_trainer.py
+@@ -649,6 +649,8 @@ class RayPPOTrainer:
+             return reward_tensor, reward_extra_infos_dict
+ 
+     def _use_reward_free_teacher_vopd(self) -> bool:
++        if float(os.environ.get("MED_OPSD_HYBRID_GRPO_COEF", "0")) > 0.0:
++            return False
+         self_distillation_cfg = self.config.actor_rollout_ref.actor.get("self_distillation", None)
+         loss_mode = self.config.actor_rollout_ref.actor.policy_loss.get("loss_mode", "vanilla")
+         if self_distillation_cfg is None or loss_mode != "vopd":
+@@ -2448,6 +2450,90 @@ class RayPPOTrainer:
+                                     batch, reward_fn=self.reward_fn, return_dict=False
+                                 )
+ 
++                    priv_inject_path = os.environ.get("MED_OPSD_PRIV_INJECT_PATH", "").strip()
++                    if priv_inject_path and not reward_free_teacher_vopd:
++                        if not hasattr(self, "_priv_cot_map"):
++                            import json as _json
++
++                            _pcm = {}
++                            with open(priv_inject_path, "r", encoding="utf-8") as _f:
++                                for _line in _f:
++                                    _rec = _json.loads(_line)
++                                    _pcm[_rec["id"]] = _rec["priv_cot"]
++                            self._priv_cot_map = _pcm
++                            print(f"[PrivInject] Loaded {len(_pcm)} verified 4B priv CoTs from {priv_inject_path}")
++
++                        _uids = batch.non_tensor_batch["uid"]
++                        _extras = batch.non_tensor_batch.get("extra_info", None)
++                        _uid_groups = defaultdict(list)
++                        for _idx, _u in enumerate(_uids):
++                            _uid_groups[_u].append(_idx)
++
++                        _resp_t = batch.batch["responses"]
++                        _resp_m = batch.batch["response_mask"]
++                        _inp_ids = batch.batch["input_ids"]
++                        _attn_m = batch.batch["attention_mask"]
++                        _pos_ids = batch.batch["position_ids"]
++                        _resp_len = _resp_t.shape[1]
++                        _prompt_len = _inp_ids.shape[1] - _resp_len
++                        _pad_id = self.tokenizer.pad_token_id if self.tokenizer.pad_token_id is not None else 0
++                        _eos_id = self.tokenizer.eos_token_id
++
++                        _priv_inj_mask = torch.zeros(len(batch), dtype=torch.float32, device=reward_tensor.device)
++                        _n_dead = 0
++                        _n_inj = 0
++                        for _u, _idxs in _uid_groups.items():
++                            _g_scores = reward_tensor[_idxs].sum(dim=-1)
++                            if _g_scores.max().item() <= 0.0:
++                                _n_dead += 1
++                                _ex = _extras[_idxs[0]] if _extras is not None else None
++                                _sid = _ex.get("id") if isinstance(_ex, dict) else None
++                                if _sid and _sid in self._priv_cot_map:
++                                    _j = _idxs[-1]
++                                    _toks = self.tokenizer.encode(self._priv_cot_map[_sid], add_special_tokens=False)
++                                    if _eos_id is not None and (not _toks or _toks[-1] != _eos_id):
++                                        _toks = _toks[: _resp_len - 1] + [_eos_id]
++                                    else:
++                                        _toks = _toks[:_resp_len]
++                                    _vlen = len(_toks)
++                                    if _vlen > 0:
++                                        _new_resp = torch.full((_resp_len,), _pad_id, dtype=_resp_t.dtype, device=_resp_t.device)
++                                        _new_resp[:_vlen] = torch.tensor(_toks, dtype=_resp_t.dtype, device=_resp_t.device)
++                                        _new_rmask = torch.zeros((_resp_len,), dtype=_resp_m.dtype, device=_resp_m.device)
++                                        _new_rmask[:_vlen] = 1
++                                        _resp_t[_j] = _new_resp
++                                        _resp_m[_j] = _new_rmask
++                                        _inp_ids[_j, _prompt_len:] = _new_resp
++                                        _attn_m[_j, _prompt_len:] = _new_rmask.to(_attn_m.dtype)
++                                        _ar = torch.arange(1, _resp_len + 1, dtype=_pos_ids.dtype, device=_pos_ids.device)
++                                        if _pos_ids.dim() == 3:
++                                            _base_p = _pos_ids[_j, :, _prompt_len - 1 : _prompt_len]
++                                            _pos_ids[_j, :, _prompt_len:] = torch.where(
++                                                _new_rmask.bool().unsqueeze(0),
++                                                _base_p + _ar.unsqueeze(0),
++                                                torch.ones_like(_base_p + _ar.unsqueeze(0)),
++                                            )
++                                        else:
++                                            _base_p = _pos_ids[_j, _prompt_len - 1 : _prompt_len]
++                                            _pos_ids[_j, _prompt_len:] = torch.where(
++                                                _new_rmask.bool(),
++                                                _base_p + _ar,
++                                                torch.ones_like(_ar),
++                                            )
++                                        reward_tensor[_j].zero_()
++                                        reward_tensor[_j, _vlen - 1] = 1.0
++                                        if "rollout_log_probs" in batch.batch:
++                                            batch.batch["rollout_log_probs"][_j].zero_()
++                                        _priv_inj_mask[_j] = 1.0
++                                        _n_inj += 1
++
++                        batch.batch["priv_injected_mask"] = _priv_inj_mask
++                        batch.meta_info["global_token_num"] = torch.sum(batch.batch["attention_mask"], dim=-1).tolist()
++                        _n_grps = max(1, len(_uid_groups))
++                        metrics["priv_inject/dead_groups_frac"] = _n_dead / _n_grps
++                        metrics["priv_inject/injected_groups_frac"] = _n_inj / _n_grps
++                        metrics["priv_inject/injected_rows_frac"] = _n_inj / max(1, len(batch))
++
+                     # Operating Mode Selection:
+                     # - Bypass mode: Sets old_log_probs = rollout_log_probs (2 policies: π_rollout, π_θ)
+                     # - Decoupled mode: Recomputes old_log_probs as proximal anchor (3 policies: π_rollout, π_old, π_θ)
+@@ -2553,7 +2639,9 @@ class RayPPOTrainer:
+                         self_distillation_cfg = self.config.actor_rollout_ref.actor.get("self_distillation", None)
+                         loss_mode = self.config.actor_rollout_ref.actor.policy_loss.get("loss_mode", "vanilla")
+                         skip_advantage_for_vopd = self_distillation_cfg is not None and loss_mode == "vopd"
+-                        if skip_advantage_for_vopd and "self_distillation_mask" in batch.batch.keys():
++                        if float(os.environ.get("MED_OPSD_HYBRID_GRPO_COEF", "0")) > 0.0:
++                            skip_advantage_for_vopd = False
++                        elif skip_advantage_for_vopd and "self_distillation_mask" in batch.batch.keys():
+                             skip_advantage_for_vopd = bool(torch.all(batch.batch["self_distillation_mask"] > 0.5).item())
+ 
+                         if not skip_advantage_for_vopd:
+diff --git a/verl/workers/actor/dp_actor.py b/verl/workers/actor/dp_actor.py
+index 77dd487..39ef159 100644
+--- a/verl/workers/actor/dp_actor.py
++++ b/verl/workers/actor/dp_actor.py
+@@ -1114,6 +1114,8 @@ class DataParallelPPOActor(BasePPOActor):
+         # Include rollout_log_probs for computing rollout_corr metrics in bypass mode
+         if "rollout_log_probs" in data.batch.keys():
+             select_keys.append("rollout_log_probs")
++        if "priv_injected_mask" in data.batch.keys():
++            select_keys.append("priv_injected_mask")
+ 
+         has_multi_modal_inputs = self._has_non_empty_multi_modal_inputs(
+             data.non_tensor_batch.get("multi_modal_inputs")
+@@ -1292,10 +1294,25 @@ class DataParallelPPOActor(BasePPOActor):
+                                     }
+                                 )
+                         loss_compute_start = time.perf_counter()
++                        tail_k = int(os.environ.get("MED_OPSD_TAIL_TOKENS", "0"))
++                        distill_response_mask = response_mask
++                        distill_batch_num_tokens = self.config.global_batch_info.get("batch_num_tokens")
++                        if tail_k > 0:
++                            # Restrict privileged OPSD JSD strictly to the last `tail_k` valid conclusion/answer tokens
++                            # to eliminate intermediate CoT trajectory mismatch and entropy inflation!
++                            rev_cumsum = torch.flip(
++                                torch.cumsum(torch.flip((response_mask > 0).to(torch.int32), dims=[1]), dim=1),
++                                dims=[1],
++                            )
++                            distill_response_mask = response_mask * ((rev_cumsum >= 1) & (rev_cumsum <= tail_k)).to(
++                                response_mask.dtype
++                            )
++                            distill_batch_num_tokens = None
++
+                         vopd_loss, vopd_metrics = compute_self_distillation_loss(
+                             student_log_probs=log_prob,
+                             teacher_log_probs=teacher_log_prob,
+-                            response_mask=response_mask,
++                            response_mask=distill_response_mask,
+                             self_distillation_config=self_distillation_cfg,
+                             old_log_probs=old_log_prob,
+                             student_all_log_probs=student_all_logps,
+@@ -1305,7 +1322,7 @@ class DataParallelPPOActor(BasePPOActor):
+                             self_distillation_mask=self_distillation_mask,
+                             loss_agg_mode=loss_agg_mode,
+                             rollout_is_weights=rollout_is_weights,
+-                            batch_num_tokens=self.config.global_batch_info.get("batch_num_tokens"),
++                            batch_num_tokens=distill_batch_num_tokens,
+                             global_batch_size=self.config.global_batch_info.get("global_batch_size"),
+                             loss_scale_factor=self.config.global_batch_info.get("loss_scale_factor"),
+                         )
+@@ -1315,7 +1332,97 @@ class DataParallelPPOActor(BasePPOActor):
+                         vopd_metrics["self_distillation/empty_target_batch"] = self_distillation_mask.sum().item() == 0
+                         micro_batch_metrics.update(vopd_metrics)
+ 
+-                        if policy_fallback_mask is not None and policy_fallback_mask.any().item():
++                        hybrid_grpo_coef = float(os.environ.get("MED_OPSD_HYBRID_GRPO_COEF", "0"))
++                        vopd_coef = float(os.environ.get("MED_OPSD_VOPD_COEF", "1.0"))
++                        pmi_coef = float(os.environ.get("MED_OPSD_PMI_COEF", "0"))
++                        priv_injected_mask = model_inputs.get("priv_injected_mask", None)
++                        on_policy_mask = (
++                            (1.0 - priv_injected_mask.unsqueeze(1)).to(response_mask.dtype)
++                            if priv_injected_mask is not None
++                            else None
++                        )
++                        grpo_response_mask = response_mask * on_policy_mask if on_policy_mask is not None else response_mask
++
++                        if hybrid_grpo_coef > 0.0:
++                            if advantages is None:
++                                raise ValueError("MED_OPSD_HYBRID_GRPO_COEF > 0 requires advantages.")
++                            eff_advantages = advantages
++                            if pmi_coef > 0.0 and "ref_log_prob" in model_inputs:
++                                # Privileged Pointwise Mutual Information (Priv-PMI):
++                                # Same frozen 4B weights with vs. without privileged clinical context!
++                                # Cancels CoT style mismatch while giving dense token-level visual credit assignment.
++                                ref_lp = model_inputs["ref_log_prob"]
++                                pmi_clip = float(os.environ.get("MED_OPSD_PMI_CLIP", "2.0"))
++                                pmi_tau = float(os.environ.get("MED_OPSD_PMI_TAU", "0.25"))
++                                raw_pmi = (teacher_log_prob - ref_lp).detach()
++                                valid_pmi_mask = grpo_response_mask > 0.5
++                                if valid_pmi_mask.any():
++                                    if os.environ.get("MED_OPSD_PMI_V2", "0") == "1":
++                                        # V2: Remove prompt-length offset BEFORE symmetric salience gating,
++                                        # and strictly ZERO non-salient tokens so KL stays rock-solid!
++                                        pmi_centered = raw_pmi - raw_pmi[valid_pmi_mask].mean()
++                                        clipped_pmi = torch.clamp(pmi_centered, -pmi_clip, pmi_clip)
++                                        active_pmi_mask = valid_pmi_mask & (clipped_pmi.abs() > pmi_tau)
++                                        gated_pmi = torch.sign(clipped_pmi) * torch.clamp(clipped_pmi.abs() - pmi_tau, min=0.0)
++                                        if active_pmi_mask.any():
++                                            active_vals = gated_pmi[active_pmi_mask]
++                                            pmi_std = active_vals.std().clamp_min(0.5)
++                                            norm_pmi = ((gated_pmi - active_vals.mean()) / pmi_std) * active_pmi_mask.to(
++                                                response_mask.dtype
++                                            )
++                                        else:
++                                            norm_pmi = torch.zeros_like(gated_pmi)
++                                        eff_advantages = advantages + pmi_coef * norm_pmi
++                                        micro_batch_metrics["actor/pmi_raw_mean"] = raw_pmi[valid_pmi_mask].mean().item()
++                                        micro_batch_metrics["actor/pmi_abs_mean"] = pmi_centered[valid_pmi_mask].abs().mean().item()
++                                        micro_batch_metrics["actor/pmi_active_frac"] = (
++                                            active_pmi_mask[valid_pmi_mask].float().mean().item()
++                                        )
++                                    else:
++                                        clipped_pmi = torch.clamp(raw_pmi, -pmi_clip, pmi_clip)
++                                        gated_pmi = torch.sign(clipped_pmi) * torch.clamp(clipped_pmi.abs() - pmi_tau, min=0.0)
++                                        pmi_vals = gated_pmi[valid_pmi_mask]
++                                        pmi_mean = pmi_vals.mean()
++                                        pmi_std = pmi_vals.std().clamp_min(0.5)
++                                        norm_pmi = ((gated_pmi - pmi_mean) / pmi_std) * grpo_response_mask
++                                        eff_advantages = advantages + pmi_coef * norm_pmi
++                                        micro_batch_metrics["actor/pmi_raw_mean"] = raw_pmi[valid_pmi_mask].mean().item()
++                                        micro_batch_metrics["actor/pmi_abs_mean"] = raw_pmi[valid_pmi_mask].abs().mean().item()
++                                        micro_batch_metrics["actor/pmi_active_frac"] = (
++                                            (clipped_pmi[valid_pmi_mask].abs() > pmi_tau).float().mean().item()
++                                        )
++                                else:
++                                    micro_batch_metrics["actor/pmi_raw_mean"] = 0.0
++                                    micro_batch_metrics["actor/pmi_abs_mean"] = 0.0
++                                    micro_batch_metrics["actor/pmi_active_frac"] = 0.0
++                            policy_loss_fn = get_policy_loss_fn("vanilla")
++                            grpo_loss, grpo_metrics = policy_loss_fn(
++                                old_log_prob=old_log_prob,
++                                log_prob=log_prob,
++                                advantages=eff_advantages,
++                                response_mask=grpo_response_mask,
++                                loss_agg_mode=loss_agg_mode,
++                                config=self.config,
++                                rollout_is_weights=rollout_is_weights,
++                            )
++                            pg_loss = vopd_coef * vopd_loss + hybrid_grpo_coef * grpo_loss
++                            if priv_injected_mask is not None:
++                                inj_coef = float(os.environ.get("MED_OPSD_PRIV_INJECT_COEF", "1.0"))
++                                inj_mask = response_mask * priv_injected_mask.unsqueeze(1).to(response_mask.dtype)
++                                inj_tok_count = inj_mask.sum()
++                                if inj_tok_count.item() > 0.5 and inj_coef > 0.0:
++                                    inj_nll = (-log_prob * inj_mask).sum() / inj_tok_count
++                                    inj_weight = inj_tok_count / response_mask.sum().clamp_min(1.0)
++                                    pg_loss = pg_loss + inj_coef * inj_weight * inj_nll
++                                    micro_batch_metrics["actor/priv_inject_nll"] = inj_nll.detach().item()
++                                    micro_batch_metrics["actor/priv_inject_tok_frac"] = inj_weight.detach().item()
++                                else:
++                                    micro_batch_metrics["actor/priv_inject_nll"] = 0.0
++                                    micro_batch_metrics["actor/priv_inject_tok_frac"] = 0.0
++                            micro_batch_metrics.update(
++                                {f"actor/hybrid_grpo/{key.split('/', 1)[1]}": value for key, value in grpo_metrics.items()}
++                            )
++                        elif policy_fallback_mask is not None and policy_fallback_mask.any().item():
+                             if advantages is None:
+                                 raise ValueError(
+                                     "Mixed SDPO/GRPO fallback requires advantages for samples without teacher images."
+@@ -1336,7 +1443,7 @@ class DataParallelPPOActor(BasePPOActor):
+                             )
+                         else:
+                             grpo_loss = None
+-                            pg_loss = vopd_loss
++                            pg_loss = vopd_coef * vopd_loss
+                     else:
+                         # gpg -> verl.trainer.ppo.core_algos.compute_policy_loss_gpg
+                         # clip_cov -> verl.trainer.ppo.core_algos.compute_policy_loss_clip_cov
+@@ -1361,10 +1468,14 @@ class DataParallelPPOActor(BasePPOActor):
+                         # Tracks evolving off-policy gap as π_θ updates during mini-batch training
+                         from verl.trainer.ppo.rollout_corr_helper import compute_rollout_corr_metrics_from_logprobs
+ 
++                        _corr_mask = response_mask
++                        _pinj = model_inputs.get("priv_injected_mask", None)
++                        if _pinj is not None:
++                            _corr_mask = response_mask * (1.0 - _pinj.unsqueeze(1)).to(response_mask.dtype)
+                         rollout_corr_metrics = compute_rollout_corr_metrics_from_logprobs(
+                             log_prob=log_prob,
+                             rollout_log_prob=rollout_log_prob,
+-                            response_mask=response_mask,
++                            response_mask=_corr_mask,
+                         )
+                         micro_batch_metrics.update(rollout_corr_metrics)
+ 
+diff --git a/verl/workers/engine/__init__.py b/verl/workers/engine/__init__.py
+index 330f544..61259ef 100644
+--- a/verl/workers/engine/__init__.py
++++ b/verl/workers/engine/__init__.py
+@@ -25,7 +25,7 @@ try:
+     from .veomni import VeOmniEngine, VeOmniEngineWithLMHead
+ 
+     __all__ += ["VeOmniEngine", "VeOmniEngineWithLMHead"]
+-except ImportError:
++except (ImportError, OSError):
+     VeOmniEngine = None
+     VeOmniEngineWithLMHead = None
+ 
+@@ -34,13 +34,13 @@ try:
+     from .mindspeed import MindspeedEngineWithLMHead
+ 
+     __all__ += ["MindspeedEngineWithLMHead"]
+-except ImportError:
++except (ImportError, OSError):
+     MindspeedEngineWithLMHead = None
+ 
+ try:
+     from .megatron import MegatronEngine, MegatronEngineWithLMHead
+ 
+     __all__ += ["MegatronEngine", "MegatronEngineWithLMHead"]
+-except ImportError:
++except (ImportError, OSError):
+     MegatronEngine = None
+     MegatronEngineWithLMHead = None
